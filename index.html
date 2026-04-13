@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>FAKER // JUICIO DEL FRAGMENTO</title>
+
+<style>
+body{
+  margin:0;
+  background:black;
+  overflow:hidden;
+  font-family:monospace;
+}
+canvas{
+  display:block;
+  margin:auto;
+  background:black;
+}
+</style>
+</head>
+
+<body>
+<canvas id="c" width="600" height="350"></canvas>
+
+<script>
+const c=document.getElementById("c");
+const ctx=c.getContext("2d");
+ctx.font="18px monospace";
+
+/* ================= AUDIO ================= */
+let audioCtx, master;
+
+function initAudio(){
+  audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+  if(audioCtx.state==="suspended") audioCtx.resume();
+
+  master=audioCtx.createGain();
+  master.gain.value=1.2;
+  master.connect(audioCtx.destination);
+
+  startAmbience();
+}
+
+function startAmbience(){
+  setInterval(()=>{
+    let o=audioCtx.createOscillator();
+    let g=audioCtx.createGain();
+
+    o.type="sine";
+    o.frequency.value=20+Math.random()*15;
+
+    g.gain.value=0.05;
+
+    o.connect(g);
+    g.connect(master);
+
+    o.start();
+    o.stop(audioCtx.currentTime+3);
+  },1700);
+}
+
+function playNote(f,d=6,v=0.1){
+  let o=audioCtx.createOscillator();
+  let g=audioCtx.createGain();
+
+  o.type="triangle";
+  o.frequency.value=f;
+
+  let now=audioCtx.currentTime;
+
+  g.gain.setValueAtTime(0.0001,now);
+  g.gain.linearRampToValueAtTime(v,now+2);
+  g.gain.linearRampToValueAtTime(0.0001,now+d);
+
+  o.connect(g);
+  g.connect(master);
+
+  o.start(now);
+  o.stop(now+d);
+}
+
+let chords=[[110,131,165],[98,123,147],[87,104,131],[73,98,123]];
+let ci=0;
+
+function startMusic(){
+  setInterval(()=>{
+    let c=chords[ci];
+    playNote(c[0]);playNote(c[1]);playNote(c[2]);
+    ci=(ci+1)%chords.length;
+  },4800);
+}
+
+/* ================= INPUT ================= */
+let mouse={x:300,y:175};
+let look={x:300,y:175};
+
+document.addEventListener("mousemove",(e)=>{
+  let r=c.getBoundingClientRect();
+  mouse.x=e.clientX-r.left;
+  mouse.y=e.clientY-r.top;
+});
+
+/* ================= FX ================= */
+let fade=1;
+let fadeDir=-0.01;
+
+function updateFade(){
+  fade+=fadeDir;
+  fade=Math.max(0,Math.min(1,fade));
+}
+
+/* ================= OJOS ================= */
+let eyesAlpha=0;
+
+function updateLook(){
+  look.x+=(mouse.x-look.x)*0.04;
+  look.y+=(mouse.y-look.y)*0.04;
+}
+
+function drawEye(x,y){
+
+  ctx.globalAlpha=eyesAlpha;
+
+  ctx.beginPath();
+  ctx.moveTo(x-70,y);
+  ctx.quadraticCurveTo(x,y-40,x+70,y);
+  ctx.quadraticCurveTo(x,y+40,x-70,y);
+  ctx.closePath();
+
+  ctx.lineWidth=6;
+  ctx.strokeStyle="red";
+  ctx.stroke();
+
+  ctx.fillStyle="black";
+  ctx.fill();
+
+  let ang=Math.atan2(look.y-y,look.x-x);
+
+  let px=x+Math.cos(ang)*10;
+  let py=y+Math.sin(ang)*6;
+
+  ctx.shadowColor="red";
+  ctx.shadowBlur=18;
+
+  ctx.beginPath();
+  ctx.moveTo(px,py-30);
+  ctx.quadraticCurveTo(px-12,py,px,py+30);
+  ctx.quadraticCurveTo(px+12,py,px,py-30);
+  ctx.closePath();
+
+  ctx.fillStyle="red";
+  ctx.fill();
+
+  ctx.shadowBlur=0;
+  ctx.globalAlpha=1;
+}
+
+/* ================= FX ================= */
+function glitch(){
+  if(Math.random()<0.015){
+    let img=ctx.getImageData(0,0,600,350);
+    ctx.putImageData(img,(Math.random()*10)-5,0);
+  }
+}
+
+function vignette(a){
+  let g=ctx.createRadialGradient(300,175,80,300,175,320);
+  g.addColorStop(0,"rgba(0,0,0,0)");
+  g.addColorStop(1,"rgba(0,0,0,"+a+")");
+  ctx.fillStyle=g;
+  ctx.fillRect(0,0,600,350);
+}
+
+/* ================= ESCENAS ================= */
+let t=0;
+let phase=0;
+
+/* duración real por escena */
+const D = {
+  0:180,
+  1:240,
+  2:260,
+  3:320,
+  4:240,  // 👁️ OJO AHORA SÍ DURA ~4s
+  5:9999
+};
+
+function next(){
+  phase++;
+  t=0;
+}
+
+function loop(){
+
+  t++;
+
+  ctx.fillStyle="black";
+  ctx.fillRect(0,0,600,350);
+
+  glitch();
+  vignette(0.85);
+  updateFade();
+
+  ctx.fillStyle="rgba(0,0,0,"+fade+")";
+  ctx.fillRect(0,0,600,350);
+
+  /* ESCENA 1 */
+  if(phase===0){
+    ctx.fillStyle="#777";
+    ctx.fillText("registro fragmentado...",180,170);
+    if(t>D[0]) next();
+  }
+
+  /* ESCENA 2 */
+  else if(phase===1){
+    ctx.fillStyle="red";
+    ctx.fillText("observaste...",240,150);
+    if(t>80) ctx.fillText("esperaste...",240,190);
+    if(t>160) ctx.fillText("no actuaste...",220,230);
+    if(t>D[1]) next();
+  }
+
+  /* ESCENA 3 */
+  else if(phase===2){
+    ctx.fillText("Ana recibió esto...",190,160);
+    if(t>140) ctx.fillText("por el fragmento Gael.",160,220);
+    if(t>D[2]) next();
+  }
+
+  /* ESCENA 4 */
+  else if(phase===3){
+
+    if(!startMusic.called){
+      startMusic();
+      startMusic.called=true;
+    }
+
+    ctx.fillStyle="#aaa";
+    ctx.fillText("nadie respondió...",210,160);
+
+    if(t>120) ctx.fillText("nadie lo hará...",240,200);
+
+    if(t>D[3]) next();
+  }
+
+  /* 👁️ ESCENA OJO (ARREGLADA) */
+  else if(phase===4){
+
+    if(eyesAlpha<1) eyesAlpha+=0.006;
+
+    updateLook();
+
+    drawEye(230,175);
+    drawEye(370,175);
+
+    ctx.fillStyle="rgba(255,0,0,0.9)";
+    ctx.fillText("te estoy viendo",210,320);
+
+    if(t>D[4]) next();
+  }
+
+  /* 💀 FINAL */
+  else if(phase===5){
+
+    eyesAlpha=1;
+    updateLook();
+
+    drawEye(300,175);
+
+    ctx.fillStyle="rgba(255,0,0,0.15)";
+    ctx.fillRect(0,0,600,350);
+
+    ctx.fillStyle="red";
+
+    if(t>60)
+      ctx.fillText("GAEL no es un fragmento roto.",120,150);
+
+    if(t>180)
+      ctx.fillText("es el origen del registro.",160,180);
+
+    if(t>300)
+      ctx.fillText("ANA fue la expansión.",170,220);
+
+    if(t>420)
+      ctx.fillText("la maldición ya no se detiene.",130,260);
+
+    if(t>600){
+      ctx.fillStyle="black";
+      ctx.fillRect(0,0,600,350);
+
+      ctx.fillStyle="red";
+      ctx.fillText("REGISTRO SELLADO",200,175);
+    }
+  }
+
+  requestAnimationFrame(loop);
+}
+
+/* START */
+document.addEventListener("click",()=>{
+  initAudio();
+  loop();
+},{once:true});
+</script>
+
+</body>
+</html>
